@@ -1,7 +1,18 @@
 export const studentProfile = {
-  name: '林同学',
+  name: '陈同学',
   currentScore: 112,
   targetScore: 128,
+  gapToTarget: 16,
+  streakDays: 9,
+  todayMinutes: 42,
+  plannedMinutes: 60,
+  stageGoal: '两周内把语法填空和阅读推理稳定到 75% 以上',
+  recentPerformance: [
+    { label: '3 天前', score: 108 },
+    { label: '前天', score: 111 },
+    { label: '昨天', score: 114 },
+    { label: '今天', score: 116 },
+  ],
   moduleScores: {
     reading: 72,
     cloze: 64,
@@ -10,11 +21,118 @@ export const studentProfile = {
   },
 };
 
+export const moduleInsights = {
+  reading: {
+    label: '阅读理解',
+    priority: '高优先级',
+    summary: '主旨题稳定，但推理判断容易被修辞和细节干扰。',
+    action: '先训练“定位依据句”，再练推理选项排除。',
+  },
+  cloze: {
+    label: '完形填空',
+    priority: '中优先级',
+    summary: '能识别基础词义，但语境情绪和上下文转折判断不稳。',
+    action: '做题时先标注情绪方向和逻辑关系词。',
+  },
+  grammar: {
+    label: '语法填空',
+    priority: '最高优先级',
+    summary: '非谓语和从句结构识别偏弱，容易只凭词形直觉作答。',
+    action: '先判断句子主干，再判断空格承担的语法功能。',
+  },
+  writing: {
+    label: '写作表达',
+    priority: '中优先级',
+    summary: '句子能表达基本意思，但应用文语体和高级替换不足。',
+    action: '积累正式表达模板，并练习口语句升级。',
+  },
+};
+
+export const dailyTasks = [
+  {
+    id: 'task-1',
+    title: '诊断复盘',
+    stage: '基础诊断',
+    minutes: 8,
+    status: '已完成 2/3',
+    focus: '回看今天错因，确认最高风险知识点',
+  },
+  {
+    id: 'task-2',
+    title: '非谓语专项突破',
+    stage: '专项突破',
+    minutes: 18,
+    status: '待完成',
+    focus: '用句子主干法判断 given / giving / to give',
+  },
+  {
+    id: 'task-3',
+    title: '阅读推理变式巩固',
+    stage: '变式巩固',
+    minutes: 16,
+    status: '待完成',
+    focus: '把比喻、态度词和依据句连起来',
+  },
+  {
+    id: 'task-4',
+    title: '错题回炉',
+    stage: '间隔复习',
+    minutes: 10,
+    status: '今晚 20:30',
+    focus: '复盘语境误判和正式语体不足',
+  },
+];
+
+export const knowledgeMap = [
+  {
+    id: 'grammar-nonfinite',
+    module: 'grammar',
+    skill: '非谓语作状语',
+    mastery: 48,
+    riskLevel: '高风险',
+    mistakeType: '语法结构识别',
+    suggestion: '先圈主句谓语，再判断空格是否作条件、原因或伴随状语。',
+  },
+  {
+    id: 'reading-inference',
+    module: 'reading',
+    skill: '推理判断',
+    mastery: 56,
+    riskLevel: '高风险',
+    mistakeType: '依据句定位不准',
+    suggestion: '每题写出一个依据句，不凭印象选“看起来合理”的选项。',
+  },
+  {
+    id: 'cloze-context',
+    module: 'cloze',
+    skill: '语境情绪',
+    mastery: 61,
+    riskLevel: '中风险',
+    mistakeType: '语境误判',
+    suggestion: '先判断空格前后情绪方向，再排除反向词。',
+  },
+  {
+    id: 'writing-register',
+    module: 'writing',
+    skill: '应用文语体',
+    mastery: 64,
+    riskLevel: '中风险',
+    mistakeType: '正式语体不足',
+    suggestion: '把口语表达替换成申请信、建议信常用句式。',
+  },
+];
+
 export const questions = [
   {
     id: 'q1',
     module: 'reading',
     type: 'single_choice',
+    trainingStage: '基础诊断',
+    skill: '主旨大意',
+    ability: '概括段落中心',
+    riskLevel: '低风险',
+    estimatedMinutes: 4,
+    commonMistake: '被 exam passages 等局部细节牵走，没有先找主题词。',
     title: '阅读理解：主旨判断',
     stem: 'A short passage explains that small daily reading habits help students build vocabulary naturally. What is the main idea?',
     options: [
@@ -32,6 +150,12 @@ export const questions = [
     id: 'q2',
     module: 'reading',
     type: 'single_choice',
+    trainingStage: '专项突破',
+    skill: '推理判断',
+    ability: '修辞含义还原',
+    riskLevel: '高风险',
+    estimatedMinutes: 6,
+    commonMistake: '把比喻按字面理解，没有结合 before exams 的压力语境。',
     title: '阅读理解：推理判断',
     stem: 'The writer says the library became “a quiet harbor” before exams. What can be inferred?',
     options: [
@@ -49,6 +173,12 @@ export const questions = [
     id: 'q3',
     module: 'cloze',
     type: 'single_choice',
+    trainingStage: '基础诊断',
+    skill: '上下文逻辑',
+    ability: '动词短语语境匹配',
+    riskLevel: '中风险',
+    estimatedMinutes: 5,
+    commonMistake: '只凭短语中文意思作答，没有抓 finally 表示结果出现。',
     title: '完形填空：语境衔接',
     stem: 'She failed twice, but she kept practicing. Finally, her effort ____ in the school speech contest.',
     options: [
@@ -66,6 +196,12 @@ export const questions = [
     id: 'q4',
     module: 'cloze',
     type: 'single_choice',
+    trainingStage: '专项突破',
+    skill: '语境情绪',
+    ability: '人物态度判断',
+    riskLevel: '中风险',
+    estimatedMinutes: 5,
+    commonMistake: '没有先判断场景情绪方向，容易在抽象名词中摇摆。',
     title: '完形填空：情感态度',
     stem: 'When the volunteer saw the children reading the new books, she felt a deep sense of ____.',
     options: [
@@ -83,6 +219,12 @@ export const questions = [
     id: 'q5',
     module: 'grammar',
     type: 'single_choice',
+    trainingStage: '专项突破',
+    skill: '非谓语作状语',
+    ability: '句子主干识别',
+    riskLevel: '高风险',
+    estimatedMinutes: 7,
+    commonMistake: '看到句首空格就选动词原形，没有先判断主句结构是否完整。',
     title: '语法填空：非谓语动词',
     stem: '____ enough time, we can finish the project before Friday.',
     options: [
@@ -100,6 +242,12 @@ export const questions = [
     id: 'q6',
     module: 'writing',
     type: 'single_choice',
+    trainingStage: '变式巩固',
+    skill: '应用文语体',
+    ability: '正式表达替换',
+    riskLevel: '中风险',
+    estimatedMinutes: 6,
+    commonMistake: '句子意思正确但过于口语化，缺少应用文开头的目的表达。',
     title: '写作表达：句子升级',
     stem: 'Which sentence is more suitable for a formal application letter?',
     options: [
@@ -119,31 +267,37 @@ export const aiFeedback = {
   q1: {
     misconception: '容易被“exam passages”等细节干扰，没有先概括段落反复强调的中心。',
     reasoning: '先找主题词 daily reading 与 vocabulary，再排除绝对化或偏离原文的选项。',
+    similarReminder: '同类主旨题常把局部建议包装成中心观点，先问“全文一直在说什么”。',
     nextStep: '做 2 道主旨题，只写一句英文概括，再对照选项。',
   },
   q2: {
     misconception: '把比喻按字面理解，忽略了上下文 before exams 的压力语境。',
     reasoning: '推理题要把修辞还原成功能：quiet harbor 指让人稳定、安心、能专注的地方。',
+    similarReminder: '遇到 metaphor / symbol，先写出它在上下文中的情绪功能。',
     nextStep: '练习识别 metaphor / symbol 类表达，标注它在文中的情绪作用。',
   },
   q3: {
     misconception: '动词短语只凭中文印象选择，没有结合 fail twice 和 finally 的转折递进。',
     reasoning: 'finally 暗示结果出现，effort paid off 表示努力取得回报。',
+    similarReminder: '完形中的短语题通常先看前后动作链，再看短语搭配。',
     nextStep: '整理 10 个高频动词短语，并为每个短语写一个语境句。',
   },
   q4: {
     misconception: '忽略人物身份和场景情绪，导致不能判断积极或消极态度。',
     reasoning: 'volunteer 看到 children reading new books，情绪应为满足、自豪，pride 最贴合。',
+    similarReminder: '情感态度题先判断 positive / negative / neutral，再看词义细分。',
     nextStep: '做完形时先给空格标注情绪方向：positive、negative 或 neutral。',
   },
   q5: {
     misconception: '看到句首空格就误选动词原形，没有判断主句已有完整主谓结构。',
     reasoning: 'Given enough time 是独立的条件状语结构，主句 we can finish... 已完整。',
+    similarReminder: '非谓语题优先找谓语动词，主句完整时空格多半不是谓语。',
     nextStep: '复盘非谓语作状语的三类形式：given、considering、judging from。',
   },
   q6: {
     misconception: '写作表达中过于口语化，未区分申请信的正式语体。',
     reasoning: '正式申请信需要目的明确、语气礼貌、信息具体，B 句满足这些要求。',
+    similarReminder: '应用文开头要交代写信目的，避免 cool、fun、give me 这类口语表达。',
     nextStep: '积累 5 个应用文开头句式，并替换口语词为正式表达。',
   },
 };

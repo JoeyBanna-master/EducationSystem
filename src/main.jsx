@@ -1,18 +1,24 @@
 import React, { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
+  ArrowRight,
   BookOpenCheck,
   BrainCircuit,
+  CalendarCheck2,
   CheckCircle2,
   ClipboardList,
+  Flame,
   GraduationCap,
   LineChart,
+  Map,
   NotebookText,
   Sparkles,
   Target,
+  Timer,
+  TrendingUp,
 } from 'lucide-react';
 import './styles.css';
-import { aiFeedback, questions, studentProfile } from './sampleData';
+import { aiFeedback, dailyTasks, knowledgeMap, moduleInsights, questions, studentProfile } from './sampleData';
 
 const moduleLabels = {
   reading: '阅读理解',
@@ -27,6 +33,14 @@ const moduleAccent = {
   grammar: '#7c3aed',
   writing: '#c2410c',
 };
+
+const riskTone = {
+  高风险: 'risk-high',
+  中风险: 'risk-mid',
+  低风险: 'risk-low',
+};
+
+const stageOrder = ['基础诊断', '专项突破', '变式巩固'];
 
 function scoreByModule(answers) {
   const grouped = questions.reduce((acc, question) => {
@@ -54,8 +68,33 @@ function getWeakModules(scores) {
     .map(([module]) => module);
 }
 
-function getWrongQuestions(answers) {
-  return questions.filter((question) => answers[question.id] && answers[question.id] !== question.answer);
+function getWrongQuestions(answerMap) {
+  return questions.filter((question) => answerMap[question.id] && answerMap[question.id] !== question.answer);
+}
+
+function buildKnowledgeProfile(moduleScores, answerMap, submitted) {
+  return knowledgeMap
+    .map((item) => {
+      const relatedQuestions = questions.filter((question) => question.skill === item.skill || question.module === item.module);
+      const answered = relatedQuestions.filter((question) => answerMap[question.id]);
+      const correct = answered.filter((question) => answerMap[question.id] === question.answer);
+      const diagnosticMastery = answered.length ? Math.round((correct.length / answered.length) * 100) : null;
+
+      return {
+        ...item,
+        mastery: submitted && diagnosticMastery !== null
+          ? Math.round((diagnosticMastery + moduleScores[item.module]) / 2)
+          : item.mastery,
+      };
+    })
+    .sort((a, b) => a.mastery - b.mastery);
+}
+
+function groupByStage(items) {
+  return stageOrder.map((stage) => ({
+    stage,
+    items: items.filter((question) => question.trainingStage === stage),
+  }));
 }
 
 function App() {
@@ -67,10 +106,15 @@ function App() {
 
   const moduleScores = useMemo(() => (submitted ? scoreByModule(answers) : studentProfile.moduleScores), [answers, submitted]);
   const weakModules = useMemo(() => getWeakModules(moduleScores), [moduleScores]);
+  const knowledgeProfile = useMemo(
+    () => buildKnowledgeProfile(moduleScores, answers, submitted),
+    [answers, moduleScores, submitted],
+  );
   const recommendedQuestions = useMemo(() => {
-    const weakSet = new Set(weakModules.slice(0, 2));
+    const weakSet = new Set(weakModules.slice(0, 3));
     return questions.filter((question) => weakSet.has(question.module));
   }, [weakModules]);
+  const stagedPractice = useMemo(() => groupByStage(recommendedQuestions), [recommendedQuestions]);
   const wrongQuestions = useMemo(() => {
     const diagnosticWrongs = getWrongQuestions(answers);
     const practiceWrongs = questions.filter(
@@ -83,6 +127,7 @@ function App() {
   const completedDiagnostic = Object.keys(answers).length;
   const diagnosticPercent = Math.round((completedDiagnostic / questions.length) * 100);
   const overallScore = Math.round(Object.values(moduleScores).reduce((sum, score) => sum + score, 0) / Object.values(moduleScores).length);
+  const todayProgress = Math.min(100, Math.round((studentProfile.todayMinutes / studentProfile.plannedMinutes) * 100));
 
   function handleSubmitDiagnostic() {
     setSubmitted(true);
@@ -100,10 +145,10 @@ function App() {
   }
 
   const navItems = [
-    ['dashboard', '仪表盘', LineChart],
-    ['diagnostic', '诊断测评', ClipboardList],
-    ['practice', '个性练习', BookOpenCheck],
-    ['notebook', '错题本', NotebookText],
+    ['dashboard', '工作台', LineChart],
+    ['diagnostic', '诊断画像', ClipboardList],
+    ['practice', '三段训练', BookOpenCheck],
+    ['notebook', '错题复盘', NotebookText],
   ];
 
   return (
@@ -131,29 +176,37 @@ function App() {
         </nav>
         <div className="sidebar-note">
           <Sparkles size={18} />
-          <span>样例内容仅用于演示题型结构，正式上线需替换为授权或自建题库。</span>
+          <span>AI 建议为静态模拟，用于展示提分闭环；正式上线需接入真实模型与授权题库。</span>
         </div>
       </aside>
 
       <section className="workspace">
         <header className="topbar">
           <div>
-            <p className="eyebrow">高考英语 · 诊断驱动</p>
-            <h1>{studentProfile.name} 的提分计划</h1>
+            <p className="eyebrow">高考英语 · 知识点画像驱动</p>
+            <h1>{studentProfile.name} 的学习工作台</h1>
           </div>
-          <div className="target-pill">
-            <Target size={18} />
-            目标 {studentProfile.targetScore} 分
+          <div className="topbar-actions">
+            <div className="target-pill">
+              <Target size={18} />
+              目标 {studentProfile.targetScore} 分
+            </div>
+            <div className="target-pill soft">
+              <TrendingUp size={18} />
+              差距 {studentProfile.gapToTarget} 分
+            </div>
           </div>
         </header>
 
         {activeView === 'dashboard' && (
           <Dashboard
             diagnosticPercent={diagnosticPercent}
+            knowledgeProfile={knowledgeProfile}
             moduleScores={moduleScores}
             overallScore={overallScore}
             setActiveView={setActiveView}
             submitted={submitted}
+            todayProgress={todayProgress}
             weakModules={weakModules}
           />
         )}
@@ -163,6 +216,8 @@ function App() {
             answers={answers}
             diagnosticPercent={diagnosticPercent}
             handleSubmitDiagnostic={handleSubmitDiagnostic}
+            knowledgeProfile={knowledgeProfile}
+            moduleScores={moduleScores}
             setAnswers={setAnswers}
             submitted={submitted}
           />
@@ -172,7 +227,7 @@ function App() {
           <Practice
             handlePracticeAnswer={handlePracticeAnswer}
             practiceAnswers={practiceAnswers}
-            recommendedQuestions={recommendedQuestions}
+            stagedPractice={stagedPractice}
             submitted={submitted}
             weakModules={weakModules}
           />
@@ -184,43 +239,155 @@ function App() {
   );
 }
 
-function Dashboard({ diagnosticPercent, moduleScores, overallScore, setActiveView, submitted, weakModules }) {
+function Dashboard({ diagnosticPercent, knowledgeProfile, moduleScores, overallScore, setActiveView, submitted, todayProgress, weakModules }) {
   const primaryWeakModule = weakModules[0];
+  const topRisk = knowledgeProfile[0];
 
   return (
     <div className="view-grid">
-      <section className="panel hero-panel">
-        <div>
-          <p className="eyebrow">当前水平</p>
-          <h2>{submitted ? `${overallScore}% 模块掌握度` : `${studentProfile.currentScore} 分模拟水平`}</h2>
-          <p className="muted">
+      <section className="hero-panel">
+        <div className="hero-copy">
+          <p className="eyebrow">今日主线</p>
+          <h2>{submitted ? `${topRisk.skill} 是当前最高风险点` : '先用短测评生成今日提分路径'}</h2>
+          <p>
             {submitted
-              ? `诊断显示当前最需要补强的是${moduleLabels[primaryWeakModule]}。`
-              : '先完成一组短诊断题，系统会自动生成薄弱点画像和练习路径。'}
+              ? `${moduleLabels[topRisk.module]}掌握度偏低，建议按“基础诊断 - 专项突破 - 变式巩固”完成今天的训练。`
+              : studentProfile.stageGoal}
           </p>
+          <div className="hero-actions">
+            <button className="primary-action" onClick={() => setActiveView(submitted ? 'practice' : 'diagnostic')} type="button">
+              {submitted ? '进入三段训练' : '开始诊断'}
+              <ArrowRight size={16} />
+            </button>
+            <button className="secondary-action" onClick={() => setActiveView('notebook')} type="button">
+              查看错题复盘
+            </button>
+          </div>
         </div>
-        <button className="primary-action" onClick={() => setActiveView(submitted ? 'practice' : 'diagnostic')} type="button">
-          {submitted ? '进入推荐练习' : '开始诊断'}
-        </button>
+        <div className="hero-score">
+          <span>综合掌握</span>
+          <strong>{overallScore}%</strong>
+          <p>今日已学 {studentProfile.todayMinutes}/{studentProfile.plannedMinutes} 分钟</p>
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: `${todayProgress}%` }} />
+          </div>
+        </div>
       </section>
 
       <section className="stats-row">
-        <MetricCard label="诊断进度" value={`${diagnosticPercent}%`} detail="完成后解锁推荐路径" icon={ClipboardList} />
-        <MetricCard label="今日任务" value="4 组" detail="阅读 2 · 语法 1 · 写作 1" icon={CheckCircle2} />
-        <MetricCard label="预计提升" value="+8 分" detail="基于薄弱题型训练" icon={BrainCircuit} />
+        <MetricCard label="目标差距" value={`${studentProfile.gapToTarget} 分`} detail="按当前节奏预计 3 周缩小" icon={Target} />
+        <MetricCard label="连续学习" value={`${studentProfile.streakDays} 天`} detail="今晚完成回炉可保持" icon={Flame} />
+        <MetricCard label="诊断进度" value={`${diagnosticPercent}%`} detail="提交后生成知识点画像" icon={ClipboardList} />
+        <MetricCard label="今日任务" value={`${dailyTasks.length} 项`} detail="覆盖诊断、突破、巩固、回炉" icon={CalendarCheck2} />
       </section>
 
-      <section className="panel module-panel">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">能力画像</p>
-            <h2>模块掌握情况</h2>
+      <section className="dashboard-grid">
+        <Panel title="今日提分路径" eyebrow="Learning Path" badge={submitted ? '已按诊断排序' : '初始推荐'}>
+          <div className="task-list">
+            {dailyTasks.map((task, index) => (
+              <div className="task-item rich" key={task.id}>
+                <span>{index + 1}</span>
+                <div>
+                  <div className="task-title-line">
+                    <strong>{task.title}</strong>
+                    <small>{task.minutes} 分钟</small>
+                  </div>
+                  <p>{task.focus}</p>
+                  <div className="tag-row">
+                    <small>{task.stage}</small>
+                    <small>{task.status}</small>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
-          <span>{submitted ? '已根据诊断更新' : '使用初始画像'}</span>
-        </div>
-        <div className="module-list">
+        </Panel>
+
+        <Panel title="知识点风险地图" eyebrow="Risk Map" badge={topRisk.riskLevel}>
+          <KnowledgeMap items={knowledgeProfile} />
+        </Panel>
+      </section>
+
+      <Panel title="模块掌握情况" eyebrow="Ability Profile" badge={submitted ? '诊断已更新' : '初始画像'}>
+        <div className="module-grid">
           {Object.entries(moduleScores).map(([module, score]) => (
-            <div className="module-row" key={module}>
+            <div className="module-card" key={module}>
+              <div className="module-meta">
+                <strong>{moduleLabels[module]}</strong>
+                <span>{score}%</span>
+              </div>
+              <div className="progress-track">
+                <div className="progress-fill" style={{ width: `${score}%`, background: moduleAccent[module] }} />
+              </div>
+              <p>{moduleInsights[module].summary}</p>
+              <small>{moduleInsights[module].action}</small>
+            </div>
+          ))}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+function Diagnostic({ answers, diagnosticPercent, handleSubmitDiagnostic, knowledgeProfile, moduleScores, setAnswers, submitted }) {
+  return (
+    <section className="view-grid">
+      <Panel title="诊断测评" eyebrow="Diagnostic" badge={`${diagnosticPercent}% 完成`}>
+        <div className="diagnostic-summary">
+          <div>
+            <strong>{submitted ? '已生成知识点画像' : '完成 6 道样例题后生成画像'}</strong>
+            <p>
+              {submitted
+                ? '系统已结合答题结果与初始能力数据，重新排序薄弱知识点，并生成后续训练建议。'
+                : '测评覆盖阅读推理、完形语境、语法结构和写作语体，用于演示诊断驱动的推荐逻辑。'}
+            </p>
+          </div>
+          <button
+            className="primary-action"
+            disabled={Object.keys(answers).length < questions.length}
+            onClick={handleSubmitDiagnostic}
+            type="button"
+          >
+            {submitted ? '重新生成画像' : '提交诊断'}
+          </button>
+        </div>
+        <div className="question-stack">
+          {questions.map((question) => (
+            <QuestionCard
+              answer={answers[question.id]}
+              key={question.id}
+              onAnswer={(option) => setAnswers((current) => ({ ...current, [question.id]: option }))}
+              question={question}
+              showFeedback={submitted}
+            />
+          ))}
+        </div>
+      </Panel>
+
+      <div className="dashboard-grid">
+        <Panel title="诊断画像" eyebrow="Knowledge Profile" badge={submitted ? '已更新' : '待提交'}>
+          <KnowledgeMap items={knowledgeProfile} />
+        </Panel>
+        <Panel title="推荐原因" eyebrow="Why These Tasks" badge="AI 模拟">
+          <div className="insight-list">
+            {knowledgeProfile.slice(0, 3).map((item) => (
+              <article className="insight-card" key={item.id}>
+                <div className="task-title-line">
+                  <strong>{item.skill}</strong>
+                  <RiskBadge risk={item.riskLevel} />
+                </div>
+                <p>{item.suggestion}</p>
+                <small>{moduleLabels[item.module]} · {item.mistakeType} · 当前 {item.mastery}%</small>
+              </article>
+            ))}
+          </div>
+        </Panel>
+      </div>
+
+      <Panel title="模块测评结果" eyebrow="Module Scores" badge={submitted ? '诊断分布' : '初始分布'}>
+        <div className="module-grid compact">
+          {Object.entries(moduleScores).map(([module, score]) => (
+            <div className="module-card" key={module}>
               <div className="module-meta">
                 <strong>{moduleLabels[module]}</strong>
                 <span>{score}%</span>
@@ -231,158 +398,145 @@ function Dashboard({ diagnosticPercent, moduleScores, overallScore, setActiveVie
             </div>
           ))}
         </div>
-      </section>
-
-      <section className="panel task-panel">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">今日路径</p>
-            <h2>按薄弱点安排练习</h2>
-          </div>
-        </div>
-        <div className="task-list">
-          {weakModules.slice(0, 3).map((module, index) => (
-            <div className="task-item" key={module}>
-              <span>{index + 1}</span>
-              <div>
-                <strong>{moduleLabels[module]}专项</strong>
-                <p>完成 2 道题，查看 AI 错因讲解，再做 1 道变式巩固。</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function MetricCard({ detail, icon: Icon, label, value }) {
-  return (
-    <article className="metric-card">
-      <Icon size={20} />
-      <p>{label}</p>
-      <strong>{value}</strong>
-      <span>{detail}</span>
-    </article>
-  );
-}
-
-function Diagnostic({ answers, diagnosticPercent, handleSubmitDiagnostic, setAnswers, submitted }) {
-  return (
-    <section className="panel full-panel">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">诊断测评</p>
-          <h2>用 6 道样例题定位薄弱模块</h2>
-        </div>
-        <span>{diagnosticPercent}% 完成</span>
-      </div>
-      <div className="question-stack">
-        {questions.map((question) => (
-          <QuestionCard
-            answer={answers[question.id]}
-            key={question.id}
-            onAnswer={(option) => setAnswers((current) => ({ ...current, [question.id]: option }))}
-            question={question}
-            showFeedback={submitted}
-          />
-        ))}
-      </div>
-      <div className="sticky-submit">
-        <p>{submitted ? '能力画像已生成，可以进入推荐练习。' : '完成所有题目后提交，系统将更新学习路径。'}</p>
-        <button
-          className="primary-action"
-          disabled={Object.keys(answers).length < questions.length}
-          onClick={handleSubmitDiagnostic}
-          type="button"
-        >
-          {submitted ? '重新生成画像' : '提交诊断'}
-        </button>
-      </div>
+      </Panel>
     </section>
   );
 }
 
-function Practice({ handlePracticeAnswer, practiceAnswers, recommendedQuestions, submitted, weakModules }) {
+function Practice({ handlePracticeAnswer, practiceAnswers, stagedPractice, submitted, weakModules }) {
+  const answeredQuestions = Object.keys(practiceAnswers);
+
   return (
     <section className="panel full-panel">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">个性化练习</p>
-          <h2>{submitted ? `优先补强：${weakModules.slice(0, 2).map((module) => moduleLabels[module]).join('、')}` : '先完成诊断以获得更准推荐'}</h2>
+          <p className="eyebrow">三段式训练</p>
+          <h2>{submitted ? `优先补强：${weakModules.slice(0, 3).map((module) => moduleLabels[module]).join('、')}` : '先完成诊断以获得更准推荐'}</h2>
         </div>
+        <span>{answeredQuestions.length} 道已作答</span>
       </div>
       <div className="practice-layout">
-        <div className="question-stack">
-          {recommendedQuestions.map((question) => (
-            <QuestionCard
-              answer={practiceAnswers[question.id]}
-              key={question.id}
-              onAnswer={(option) => handlePracticeAnswer(question, option)}
-              question={question}
-              showFeedback={Boolean(practiceAnswers[question.id])}
-            />
+        <div className="stage-stack">
+          {stagedPractice.map(({ stage, items }) => (
+            <section className="stage-section" key={stage}>
+              <div className="stage-heading">
+                <span>{stage}</span>
+                <small>{items.length} 道题</small>
+              </div>
+              <div className="question-stack">
+                {items.map((question) => (
+                  <QuestionCard
+                    answer={practiceAnswers[question.id]}
+                    key={question.id}
+                    onAnswer={(option) => handlePracticeAnswer(question, option)}
+                    question={question}
+                    showFeedback={Boolean(practiceAnswers[question.id])}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
-        <aside className="ai-panel">
-          <div className="ai-panel-header">
-            <BrainCircuit size={20} />
-            <div>
-              <p className="eyebrow">AI 讲解</p>
-              <h3>即时错因与下一步</h3>
-            </div>
-          </div>
-          {recommendedQuestions.map((question) => {
-            const selected = practiceAnswers[question.id];
-            if (!selected) return null;
-            const feedback = aiFeedback[question.id];
-            return (
-              <article className="feedback-card" key={question.id}>
-                <strong>{question.title}</strong>
-                <p><b>错因定位：</b>{selected === question.answer ? '本题正确，建议复述解题依据巩固迁移。' : feedback.misconception}</p>
-                <p><b>解题思路：</b>{feedback.reasoning}</p>
-                <p><b>变式建议：</b>{feedback.nextStep}</p>
-              </article>
-            );
-          })}
-          {!Object.keys(practiceAnswers).length && <p className="muted">完成任意推荐题后，这里会显示模拟大模型讲解。</p>}
-        </aside>
+        <AiCoachPanel practiceAnswers={practiceAnswers} stagedPractice={stagedPractice} />
       </div>
     </section>
   );
 }
 
-function Notebook({ questions }) {
+function Notebook({ questions: wrongQuestions }) {
+  const grouped = wrongQuestions.reduce((acc, question) => {
+    const key = question.commonMistake;
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(question);
+    return acc;
+  }, {});
+  const highRiskCount = wrongQuestions.filter((question) => question.riskLevel === '高风险').length;
+
   return (
-    <section className="panel full-panel">
-      <div className="section-heading">
+    <section className="view-grid">
+      <Panel title="错题复盘" eyebrow="Mistake Review" badge={`${wrongQuestions.length} 道错题`}>
+        {wrongQuestions.length === 0 ? (
+          <div className="empty-state">
+            <NotebookText size={36} />
+            <h3>还没有错题记录</h3>
+            <p>完成诊断或推荐练习后，答错的题会按错因自动归入这里。</p>
+          </div>
+        ) : (
+          <>
+            <div className="review-summary">
+              <MetricCard label="高风险错题" value={`${highRiskCount} 道`} detail="优先进入今晚回炉" icon={Flame} />
+              <MetricCard label="错因类型" value={`${Object.keys(grouped).length} 类`} detail="按错误原因聚合复盘" icon={Map} />
+              <MetricCard label="建议回炉" value="24h" detail="明天同一时间再测" icon={Timer} />
+            </div>
+            <div className="mistake-groups">
+              {Object.entries(grouped).map(([reason, items]) => (
+                <section className="mistake-group" key={reason}>
+                  <div className="stage-heading">
+                    <span>{reason}</span>
+                    <small>{items.length} 道</small>
+                  </div>
+                  <div className="notebook-grid">
+                    {items.map((question) => (
+                      <article className="mistake-card" key={question.id}>
+                        <div className="task-title-line">
+                          <span style={{ color: moduleAccent[question.module] }}>{moduleLabels[question.module]}</span>
+                          <RiskBadge risk={question.riskLevel} />
+                        </div>
+                        <h3>{question.title}</h3>
+                        <p>{aiFeedback[question.id].misconception}</p>
+                        <div className="tag-row">
+                          <small>{question.skill}</small>
+                          <small>{question.trainingStage}</small>
+                          <small>建议今晚回炉</small>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+      </Panel>
+    </section>
+  );
+}
+
+function AiCoachPanel({ practiceAnswers, stagedPractice }) {
+  const practicedQuestions = stagedPractice.flatMap(({ items }) => items).filter((question) => practiceAnswers[question.id]);
+
+  return (
+    <aside className="ai-panel">
+      <div className="ai-panel-header">
+        <BrainCircuit size={20} />
         <div>
-          <p className="eyebrow">错题本</p>
-          <h2>按题型、知识点和错误原因复盘</h2>
+          <p className="eyebrow">AI 讲解</p>
+          <h3>错因、路径与下一步</h3>
         </div>
-        <span>{questions.length} 道错题</span>
       </div>
-      {questions.length === 0 ? (
-        <div className="empty-state">
-          <NotebookText size={36} />
-          <h3>还没有错题记录</h3>
-          <p>完成诊断或推荐练习后，答错的题会自动归入这里。</p>
-        </div>
-      ) : (
-        <div className="notebook-grid">
-          {questions.map((question) => (
-            <article className="mistake-card" key={question.id}>
-              <span style={{ color: moduleAccent[question.module] }}>{moduleLabels[question.module]}</span>
-              <h3>{question.title}</h3>
-              <p>{aiFeedback[question.id].misconception}</p>
-              <div className="tag-row">
-                {question.tags.map((tag) => <small key={tag}>{tag}</small>)}
-              </div>
-            </article>
-          ))}
+      {practicedQuestions.map((question) => {
+        const selected = practiceAnswers[question.id];
+        const feedback = aiFeedback[question.id];
+        return (
+          <article className="feedback-card" key={question.id}>
+            <div className="task-title-line">
+              <strong>{question.title}</strong>
+              <RiskBadge risk={question.riskLevel} />
+            </div>
+            <p><b>错因定位：</b>{selected === question.answer ? '本题正确，建议复述解题依据巩固迁移。' : feedback.misconception}</p>
+            <p><b>解题路径：</b>{feedback.reasoning}</p>
+            <p><b>同类提醒：</b>{feedback.similarReminder}</p>
+            <p><b>下一步：</b>{feedback.nextStep}</p>
+          </article>
+        );
+      })}
+      {!practicedQuestions.length && (
+        <div className="coach-empty">
+          <Sparkles size={24} />
+          <p>完成任意训练题后，这里会显示更具体的模拟大模型讲解。</p>
         </div>
       )}
-    </section>
+    </aside>
   );
 }
 
@@ -393,10 +547,19 @@ function QuestionCard({ answer, onAnswer, question, showFeedback }) {
     <article className="question-card">
       <div className="question-topline">
         <span>{moduleLabels[question.module]}</span>
+        <small>{question.trainingStage}</small>
+        <RiskBadge risk={question.riskLevel} />
+      </div>
+      <div className="question-title-line">
+        <h3>{question.title}</h3>
+        <span>{question.estimatedMinutes} 分钟</span>
+      </div>
+      <p className="stem">{question.stem}</p>
+      <div className="ability-strip">
+        <small>{question.skill}</small>
+        <small>{question.ability}</small>
         <small>{question.difficulty}</small>
       </div>
-      <h3>{question.title}</h3>
-      <p className="stem">{question.stem}</p>
       <div className="option-grid">
         {question.options.map((option) => (
           <button
@@ -417,12 +580,66 @@ function QuestionCard({ answer, onAnswer, question, showFeedback }) {
       </div>
       {showFeedback && (
         <div className={isCorrect ? 'inline-feedback correct-text' : 'inline-feedback wrong-text'}>
-          {isCorrect ? '回答正确：' : '需要复盘：'}
-          {question.explanation}
+          <strong>{isCorrect ? '回答正确' : '需要复盘'}</strong>
+          <p>{question.explanation}</p>
+          {!isCorrect && <p>常见错因：{question.commonMistake}</p>}
         </div>
       )}
     </article>
   );
+}
+
+function KnowledgeMap({ items }) {
+  return (
+    <div className="knowledge-list">
+      {items.map((item) => (
+        <article className="knowledge-card" key={item.id}>
+          <div className="task-title-line">
+            <strong>{item.skill}</strong>
+            <RiskBadge risk={item.riskLevel} />
+          </div>
+          <div className="module-meta">
+            <span>{moduleLabels[item.module]} · {item.mistakeType}</span>
+            <b>{item.mastery}%</b>
+          </div>
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: `${item.mastery}%`, background: moduleAccent[item.module] }} />
+          </div>
+          <p>{item.suggestion}</p>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function Panel({ badge, children, eyebrow, title }) {
+  return (
+    <section className="panel">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">{eyebrow}</p>
+          <h2>{title}</h2>
+        </div>
+        {badge && <span>{badge}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function MetricCard({ detail, icon: Icon, label, value }) {
+  return (
+    <article className="metric-card">
+      <Icon size={20} />
+      <p>{label}</p>
+      <strong>{value}</strong>
+      <span>{detail}</span>
+    </article>
+  );
+}
+
+function RiskBadge({ risk }) {
+  return <small className={`risk-badge ${riskTone[risk] || 'risk-low'}`}>{risk}</small>;
 }
 
 createRoot(document.getElementById('root')).render(<App />);
